@@ -20,7 +20,6 @@ with st.sidebar:
     if os.path.exists("NIELIT-LOGO.png"):
         st.image("NIELIT-LOGO.png", use_container_width=True)
     else:
-        # Fallback if image isn't uploaded yet
         st.warning("Logo not found. Upload 'NIELIT-LOGO.png'")
 
     st.image("https://mediapipe.dev/images/mobile/hand_tracking_3d_android_gpu.gif")
@@ -42,6 +41,11 @@ with st.sidebar:
     
     st.divider()
     st.markdown("Developed by **Arshbir Singh**")
+    
+    # --- AUDIO PLAYER (HIDDEN HERE TO PREVENT SHAKING) ---
+    # We create a placeholder in the sidebar for the audio player
+    # so it doesn't push the main UI elements up and down.
+    audio_placeholder = st.empty()
 
 # ---------------- MAIN UI ----------------
 st.title("🤟 Hand2Voice: AI Sign Language Assistant")
@@ -76,7 +80,7 @@ if input_buffer:
         with col2:
             st.subheader("2. AI Analysis")
             
-            # FIXED: Updated parameter to fix warning
+            # Display image
             st.image(annotated_image, caption="Computer Vision View", use_container_width=True)
 
             st.divider()
@@ -89,16 +93,19 @@ if input_buffer:
             else:
                 st.success(f"### Detected: {gesture_name}")
                 
-                # Audio Handling
-                # Use session state to prevent re-speaking on every refresh
+                # --- AUDIO HANDLING ---
+                # Check if we need to generate new audio
                 if "last_spoken" not in st.session_state or st.session_state.last_spoken != gesture_name:
-                    with st.spinner(f"Speaking '{gesture_name}'..."):
-                        audio_file = speak(gesture_name)
-                        st.session_state.last_spoken = gesture_name
-                        st.session_state.audio_path = audio_file
+                    # Removed st.spinner to prevent layout jump
+                    audio_file = speak(gesture_name)
+                    st.session_state.last_spoken = gesture_name
+                    st.session_state.audio_path = audio_file
                 
+                # --- PLAY AUDIO (IN SIDEBAR) ---
+                # We render the audio player in the sidebar placeholder we created earlier
                 if "audio_path" in st.session_state:
-                    st.audio(st.session_state.audio_path, format="audio/mp3", autoplay=True)
+                    with audio_placeholder:
+                        st.audio(st.session_state.audio_path, format="audio/mp3", autoplay=True)
 
     except Exception as e:
         st.error(f"Error processing image: {e}")
