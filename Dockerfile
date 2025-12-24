@@ -7,8 +7,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# Hugging Face provides PORT dynamically
+ENV PORT=7860
+
 CMD streamlit run app.py \
-    --server.port=$PORT \
+    --server.port=7860 \
     --server.address=0.0.0.0 \
     --server.headless=true
