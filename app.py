@@ -3,7 +3,7 @@ import numpy as np
 from PIL import Image
 import os
 import base64
-import streamlit.components.v1 as components  # Import for sandbox audio
+import streamlit.components.v1 as components
 
 # Local modules
 from gesture_classifier import classify_gesture
@@ -16,20 +16,43 @@ st.set_page_config(
     layout="wide"
 )
 
-# ---------------- HELPER: SANDBOX AUDIO PLAYER ----------------
-# This uses an HTML component with height=0 to ensure NO layout shift
-def autoplay_audio(file_path: str):
+# ---------------- CSS: STABILIZE LAYOUT ----------------
+# This CSS ensures the result containers have a fixed minimum height
+# so they don't "collapse" and "expand" rapidly during updates.
+st.markdown("""
+    <style>
+        div[data-testid="stImage"] {
+            min-height: 400px; /* Reserves space for the image */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .stAlert {
+            transition: none !important; /* Disables animation */
+        }
+    </style>
+""", unsafe_allow_html=True)
+
+# ---------------- HELPER: PURE JS AUDIO (NO HTML ELEMENTS) ----------------
+def play_audio_js(file_path: str):
+    """
+    Plays audio using pure JavaScript.
+    This creates NO visual elements (frames, players) on the page,
+    eliminating the "shake" caused by loading HTML tags.
+    """
     with open(file_path, "rb") as f:
         data = f.read()
         b64 = base64.b64encode(data).decode()
         
-        sound_html = f"""
-            <audio autoplay="true">
-            <source src="data:audio/mp3;base64,{b64}" type="audio/mp3">
-            </audio>
+        # Javascript to create an Audio object in memory and play it
+        js_code = f"""
+            <script>
+                var audio = new Audio("data:audio/mp3;base64,{b64}");
+                audio.play();
+            </script>
         """
-        # This creates an invisible iframe that cannot push UI elements
-        components.html(sound_html, height=0, width=0)
+        # Execute JS in a hidden 0x0 iframe
+        components.html(js_code, height=0, width=0)
 
 # ---------------- SIDEBAR ----------------
 with st.sidebar:
@@ -79,8 +102,9 @@ with col1:
 # --- COLUMN 2: OUTPUT (PRE-ALLOCATED) ---
 with col2:
     st.subheader("2. AI Analysis")
-    image_placeholder = st.empty()
-    text_placeholder = st.empty()
+    
+    # We use a container to keep structure stable
+    result_container = st.container()
 
 # --- PROCESSING ---
 if input_buffer:
@@ -92,28 +116,32 @@ if input_buffer:
         gesture_name, annotated_image = classify_gesture(frame)
 
         # --- UPDATE UI ---
-        image_placeholder.image(annotated_image, caption="Computer Vision View", use_container_width=True)
+        with result_container:
+            # Display Image
+            st.image(annotated_image, caption="Computer Vision View", use_container_width=True)
 
-        if gesture_name is None:
-            text_placeholder.error("⚠️ No hand detected. Please ensure your hand is in frame.")
-        elif gesture_name == "UNKNOWN":
-            text_placeholder.warning("❓ Gesture detected but not recognized.\nTry: Peace Sign, Thumbs Up, Open Palm, or Fist.")
-        else:
-            text_placeholder.success(f"### Detected: {gesture_name}")
+            # Display Text
+            if gesture_name is None:
+                st.error("⚠️ No hand detected. Please ensure your hand is in frame.")
+            elif gesture_name == "UNKNOWN":
+                st.warning("❓ Gesture detected but not recognized.\nTry: Peace Sign, Thumbs Up, Open Palm, or Fist.")
+            else:
+                st.success(f"### Detected: {gesture_name}")
 
-            # --- AUDIO LOGIC ---
-            if "last_spoken" not in st.session_state or st.session_state.last_spoken != gesture_name:
-                audio_file = speak(gesture_name)
-                st.session_state.last_spoken = gesture_name
-                st.session_state.audio_path = audio_file
-                
-                # --- PLAY AUDIO (SANDBOXED) ---
-                # This runs in a hidden iframe, totally separate from your layout
-                autoplay_audio(audio_file)
+                # --- AUDIO LOGIC (JavaScript Trigger) ---
+                if "last_spoken" not in st.session_state or st.session_state.last_spoken != gesture_name:
+                    audio_file = speak(gesture_name)
+                    st.session_state.last_spoken = gesture_name
+                    
+                    # Call the JS player
+                    # We place this INSIDE the sidebar logic or at the very end to avoid main UI redraws
+                    # But components.html(height=0) is safe anywhere now because it contains NO visible tags.
+                    play_audio_js(audio_file)
 
     except Exception as e:
-        text_placeholder.error(f"Error processing image: {e}")
+        with result_container:
+            st.error(f"Error processing image: {e}")
 
 else:
-    with col2:
-        image_placeholder.info("Waiting for input...")
+    with result_container:
+        st.info("Waiting for input...")
