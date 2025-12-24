@@ -1,7 +1,7 @@
 import streamlit as st
 import numpy as np
 from PIL import Image
-from datetime import datetime
+import os
 
 # Local modules
 from gesture_classifier import classify_gesture
@@ -11,74 +11,99 @@ from tts import speak
 st.set_page_config(
     page_title="Hand2Voice",
     page_icon="🤟",
-    layout="centered"
+    layout="wide"
 )
 
-# ---------------- SESSION STATE ----------------
-if "last_image_id" not in st.session_state:
-    st.session_state.last_image_id = None
-if "gesture" not in st.session_state:
-    st.session_state.gesture = None
-if "audio" not in st.session_state:
-    st.session_state.audio = None
+# ---------------- SIDEBAR ----------------
+with st.sidebar:
+    # --- LOGO SECTION ---
+    if os.path.exists("NIELIT-LOGO.png"):
+        st.image("NIELIT-LOGO.png", use_container_width=True)
+    else:
+        # Fallback if image isn't uploaded yet
+        st.warning("Logo not found. Upload 'NIELIT-LOGO.png'")
 
-# ---------------- HEADER ----------------
-st.markdown("<h1 style='text-align:center'>🤟 Hand2Voice</h1>", unsafe_allow_html=True)
-
-# ---------------- INPUT SECTION ----------------
-st.subheader("📸 Capture or Upload Gesture")
-
-tab1, tab2 = st.tabs(["📤 Upload Image", "📷 Use Camera"])
-
-input_buffer = None
-input_source = None
-
-# TAB 1: Upload
-with tab1:
-    uploaded = st.file_uploader("Upload Image", type=["jpg", "png", "jpeg"], key="uploader")
-    if uploaded:
-        input_buffer = uploaded
-        input_source = "upload"
-
-# TAB 2: Camera
-with tab2:
-    camera_img = st.camera_input("Take a picture", key="camera")
-    if camera_img:
-        input_buffer = camera_img
-        input_source = "camera"
-
-# ---------------- AUTO-PROCESSING (NO BUTTON) ----------------
-if input_buffer is not None:
-    # 1. Convert buffer to image
-    image = Image.open(input_buffer).convert("RGB")
-    frame = np.array(image)
-
-    # 2. Generate a unique ID for this specific image
-    # (Prevents running AI twice on the same photo)
-    current_image_id = f"{input_source}-{input_buffer.size}"
-
-    # 3. Only Process if it's a NEW image
-    if st.session_state.last_image_id != current_image_id:
-        with st.spinner("Analyzing gesture..."):
-            st.session_state.gesture = classify_gesture(frame)
-            st.session_state.audio = speak(st.session_state.gesture)
-            st.session_state.last_image_id = current_image_id
-
-    # 4. Display Results
-    st.divider()
-    st.image(image, caption="Captured Gesture", width=300)
+    st.image("https://mediapipe.dev/images/mobile/hand_tracking_3d_android_gpu.gif")
     
-    if st.session_state.gesture:
-        if st.session_state.gesture == "UNKNOWN":
-            st.warning("Gesture not recognized. Try showing your hand clearly.")
-        else:
-            st.success(f"Detected Gesture: **{st.session_state.gesture}**")
+    st.title("How to use")
+    st.markdown("""
+    1. **Enable Camera** or **Upload Image**.
+    2. Show a hand gesture clearly.
+    3. The AI will detect the gesture and speak it out!
+    
+    **Supported Gestures:**
+    - ✋ Hello
+    - ✌️ Peace
+    - ✊ No (Fist)
+    - 🤘 Rock On
+    - 👌 OK
+    - 👆 Pointing / Yes
+    """)
+    
+    st.divider()
+    st.markdown("Developed by **Arshbir Singh**")
+
+# ---------------- MAIN UI ----------------
+st.title("🤟 Hand2Voice: AI Sign Language Assistant")
+st.markdown("### Translating Silence into Sound")
+
+col1, col2 = st.columns([1, 1])
+
+# --- COLUMN 1: INPUT ---
+with col1:
+    st.subheader("1. Input Source")
+    tab1, tab2 = st.tabs(["📷 Camera", "📂 Upload"])
+    
+    input_buffer = None
+    with tab1:
+        cam = st.camera_input("Capture Gesture")
+        if cam: input_buffer = cam
+    with tab2:
+        upl = st.file_uploader("Upload Image", type=["jpg", "png", "jpeg"])
+        if upl: input_buffer = upl
+
+# --- PROCESSING ---
+if input_buffer:
+    try:
+        # Load Image
+        image = Image.open(input_buffer).convert("RGB")
+        frame = np.array(image)
+
+        # Process with AI
+        gesture_name, annotated_image = classify_gesture(frame)
+
+        # --- COLUMN 2: OUTPUT ---
+        with col2:
+            st.subheader("2. AI Analysis")
             
-    if st.session_state.audio:
-        st.audio(st.session_state.audio)
+            # FIXED: Updated parameter to fix warning
+            st.image(annotated_image, caption="Computer Vision View", use_container_width=True)
+
+            st.divider()
+
+            if gesture_name is None:
+                st.error("⚠️ No hand detected. Please ensure your hand is in frame.")
+            elif gesture_name == "UNKNOWN":
+                st.warning("❓ Gesture detected but not recognized.")
+                st.info("Try: Peace Sign, Thumbs Up, Open Palm, or Fist.")
+            else:
+                st.success(f"### Detected: {gesture_name}")
+                
+                # Audio Handling
+                # Use session state to prevent re-speaking on every refresh
+                if "last_spoken" not in st.session_state or st.session_state.last_spoken != gesture_name:
+                    with st.spinner(f"Speaking '{gesture_name}'..."):
+                        audio_file = speak(gesture_name)
+                        st.session_state.last_spoken = gesture_name
+                        st.session_state.audio_path = audio_file
+                
+                if "audio_path" in st.session_state:
+                    st.audio(st.session_state.audio_path, format="audio/mp3", autoplay=True)
+
+    except Exception as e:
+        st.error(f"Error processing image: {e}")
 
 else:
-    st.info("Waiting for image... Take a photo or upload a file.")
-
-# ---------------- FOOTER ----------------
-st.markdown("<hr><p style='text-align:center;color:grey'>© 2025 Arshbir Singh</p>", unsafe_allow_html=True)
+    with col2:
+        st.info("Waiting for input...")
+        st.markdown("Please use the camera or upload an image to begin.")
