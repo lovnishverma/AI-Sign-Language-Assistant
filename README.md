@@ -8,10 +8,6 @@ pinned: false
 short_description: 'Converting Hand Gestures into Speech using Computer Vision'
 ---
 
-Here is a professional, high-quality `README.md` for your project. I have designed it to impress professors and recruiters by explicitly highlighting the **advanced Euclidean geometry logic** we implemented, which differentiates this from basic beginner tutorials.
-
-You can copy and paste this directly into your `README.md` file.
-
 ---
 
 # 🤟 Hand2Voice: AI Sign Language Assistant
