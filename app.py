@@ -14,7 +14,7 @@ st.set_page_config(
 )
 
 st.title("🤟 Hand2Voice")
-st.write("Hand Gesture to Voice Conversion (Hugging Face Compatible)")
+st.write("Hand Gesture to Voice Conversion (Camera Supported on HF)")
 
 # ---------------- LOAD RULES ----------------
 @st.cache_data
@@ -24,24 +24,24 @@ def load_gestures():
 
 GESTURES = load_gestures()
 
-# ---------------- UI ----------------
-uploaded = st.file_uploader(
-    "Upload a hand gesture image",
-    type=["jpg", "jpeg", "png"]
-)
+# ---------------- CAMERA INPUT ----------------
+camera_image = st.camera_input("Capture a hand gesture")
 
-if uploaded:
-    image = Image.open(uploaded).convert("RGB")
+if camera_image is not None:
+    # Convert camera bytes to OpenCV image
+    image = Image.open(camera_image).convert("RGB")
     frame = np.array(image)
 
-    st.image(image, caption="Uploaded Image", use_column_width=True)
+    st.image(image, caption="Captured Image", use_column_width=True)
 
+    # Gesture classification
     gesture = classify_gesture(frame)
 
     st.success(f"Detected Gesture: {gesture}")
 
+    # Text-to-speech
     audio_file = speak(gesture)
     st.audio(audio_file)
 
 else:
-    st.info("Please upload an image to begin.")
+    st.info("Use the camera to capture a hand gesture.")
