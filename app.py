@@ -11,7 +11,7 @@ Key Features:
 
 Author: Arshbir Singh
 Date: 2025-12-24
-Version: 2.2.0 (Stable Layout Fix)
+Version: 2.3.0 (Sidebar Fix)
 """
 
 import streamlit as st
@@ -35,17 +35,22 @@ LAYOUT_MODE = "wide"
 LOGO_PATH = "NIELIT-LOGO.png"
 
 # Custom CSS to stabilize the layout.
-# We enforce a minimum height on the image container to prevent vertical collapse.
 STABILIZATION_CSS = """
     <style>
+        /* 1. Prevent Image Collapse */
         div[data-testid="stImage"] {
             min-height: 400px; 
             display: flex;
             align-items: center;
             justify-content: center;
         }
+        /* 2. Disable Alert Animations */
         .stAlert {
             transition: none !important;
+        }
+        /* 3. Global Reset for Iframe Containers to prevent ghost margins */
+        iframe {
+            display: block;
         }
     </style>
 """
@@ -59,14 +64,6 @@ def inject_custom_css() -> None:
 def play_audio_js(file_path: str) -> None:
     """
     Plays an audio file using a hidden JavaScript trigger.
-    
-    This function uses `components.html` to inject a script tag.
-    CRITICAL: We wrap this in `st.sidebar` in the main logic to ensure
-    it renders outside the main layout flow, preventing "shaking" when
-    the sidebar is closed.
-
-    Args:
-        file_path (str): Path to the .mp3 file to play.
     """
     try:
         with open(file_path, "rb") as f:
@@ -201,10 +198,10 @@ def main() -> None:
                         audio_file = speak(gesture_name)
                         st.session_state.last_spoken = gesture_name
                         
-                        # FIX: Trigger Audio inside SIDEBAR to avoid Layout Shift
-                        # Even if sidebar is closed, this prevents main layout recalc.
-                        with st.sidebar:
-                            play_audio_js(audio_file)
+                        # FIX: Trigger Audio in the MAIN FLOW (Bottom of page)
+                        # We do NOT put this in st.sidebar.
+                        # This ensures it runs invisibly regardless of sidebar state.
+                        play_audio_js(audio_file)
 
         except Exception as e:
             with result_container:
