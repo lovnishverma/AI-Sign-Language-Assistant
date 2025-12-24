@@ -1,34 +1,41 @@
 {
   "meta": {
     "description": "Hand gesture definitions for Hand2Voice",
-    "finger_order": ["thumb", "index", "middle", "ring", "pinky"],
-    "1": "finger open",
-    "0": "finger closed"
+    "finger_order": ["thumb", "index", "middle", "ring", "pinky"]
   },
 
   "gestures": {
     "HELLO": {
       "pattern": [1, 1, 1, 1, 1],
-      "type": "static",
       "description": "Open palm gesture"
     },
-
-    "YES": {
+    "YES / POINT": {
       "pattern": [0, 1, 0, 0, 0],
-      "type": "static",
       "description": "Index finger raised"
     },
-
     "NO": {
       "pattern": [0, 0, 0, 0, 0],
-      "type": "static",
       "description": "Closed fist"
     },
-
-    "THANK YOU": {
+    "VICTORY / PEACE": {
+      "pattern": [0, 1, 1, 0, 0],
+      "description": "Index and Middle fingers open"
+    },
+    "OK": {
+      "pattern": [0, 0, 1, 1, 1],
+      "description": "Thumb and Index touching, others open"
+    },
+    "ROCK ON": {
+      "pattern": [0, 1, 0, 0, 1],
+      "description": "Index and Pinky open"
+    },
+    "I LOVE YOU": {
       "pattern": [1, 1, 0, 0, 1],
-      "type": "static",
-      "description": "Thumb, index, and pinky open"
+      "description": "Thumb, Index, Pinky open"
+    },
+    "THUMBS UP": {
+      "pattern": [1, 0, 0, 0, 0],
+      "description": "Thumb open only"
     }
   }
 }
