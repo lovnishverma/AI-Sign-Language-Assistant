@@ -16,6 +16,14 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
+# ---------------- SESSION STATE INIT ----------------
+if "image" not in st.session_state:
+    st.session_state.image = None
+if "gesture" not in st.session_state:
+    st.session_state.gesture = None
+if "audio" not in st.session_state:
+    st.session_state.audio = None
+
 # ---------------- CUSTOM CSS ----------------
 st.markdown(
     """
@@ -29,15 +37,6 @@ st.markdown(
             text-align: center;
             color: #6c757d;
             margin-bottom: 1.5rem;
-        }
-        .card {
-            padding: 1.2rem;
-            border-radius: 12px;
-            background-color: #f8f9fa;
-            margin-bottom: 1rem;
-        }
-        footer {
-            visibility: hidden;
         }
         .footer {
             text-align: center;
@@ -57,53 +56,42 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-# ---------------- LOAD GESTURES ----------------
-@st.cache_data
-def load_gestures():
-    with open("gesture_rules.json", "r") as f:
-        return json.load(f)["gestures"]
-
-GESTURES = load_gestures()
-
-# ---------------- INSTRUCTIONS ----------------
-with st.container():
-    st.markdown(
-        """
-        <div class="card">
-        <strong>How to use:</strong>
-        <ol>
-            <li>Allow camera access when prompted</li>
-            <li>Show a clear hand gesture</li>
-            <li>Capture the image</li>
-            <li>Listen to the detected gesture as voice output</li>
-        </ol>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
 # ---------------- CAMERA INPUT ----------------
 st.subheader("📷 Capture Gesture")
 
 camera_image = st.camera_input("Take a photo of your hand gesture")
 
 if camera_image is not None:
+    # Persist image
     image = Image.open(camera_image).convert("RGB")
-    frame = np.array(image)
+    st.session_state.image = image
 
-    st.image(image, caption="Captured Gesture", use_column_width=True)
+    frame = np.array(image)
 
     with st.spinner("Analyzing gesture..."):
         gesture = classify_gesture(frame)
-
-    st.success(f"Detected Gesture: **{gesture}**")
+        st.session_state.gesture = gesture
 
     with st.spinner("Generating voice output..."):
         audio_file = speak(gesture)
+        st.session_state.audio = audio_file
 
-    st.audio(audio_file)
+# ---------------- DISPLAY RESULTS ----------------
+if st.session_state.image is not None:
+    st.image(
+        st.session_state.image,
+        caption="Captured Gesture",
+        use_column_width=True
+    )
 
-else:
+if st.session_state.gesture is not None:
+    st.success(f"Detected Gesture: **{st.session_state.gesture}**")
+
+if st.session_state.audio is not None:
+    st.audio(st.session_state.audio)
+
+# ---------------- EMPTY STATE ----------------
+if st.session_state.image is None:
     st.info("Waiting for camera input...")
 
 # ---------------- FOOTER ----------------
