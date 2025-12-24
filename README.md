@@ -53,7 +53,7 @@ Hand2Voice/
 
 1. **Clone the Repository**
 ```bash
-git clone [https://github.com/your-username/Hand2Voice.git](https://github.com/your-username/Hand2Voice.git)
+git clone [https://github.com/imarshbir/Hand2Voice.git](https://github.com/imarshbir/Hand2Voice.git)
 cd Hand2Voice
 
 ```
@@ -124,6 +124,8 @@ $$ d = \sqrt{(x_2 - x_1)^2 + (y_2 - y_1)^2 + (z_2 - z_1)^2} $$
 ## 👨‍💻 Author
 
 **Arshbir Singh**
+
+* @imarshbir
 
 * Expertise: AI, Computer Vision, IoT
 * B.Tech (CSE) Researcher
