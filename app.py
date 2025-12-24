@@ -3,6 +3,7 @@ import numpy as np
 from PIL import Image
 import os
 import base64
+import streamlit.components.v1 as components  # Import for sandbox audio
 
 # Local modules
 from gesture_classifier import classify_gesture
@@ -15,38 +16,23 @@ st.set_page_config(
     layout="wide"
 )
 
-# ---------------- CSS TO PREVENT SHAKING ----------------
-# This forces any hidden audio players to take up strictly 0 pixels
-st.markdown("""
-    <style>
-        .element-container:has(audio) {
-            height: 0px !important;
-            margin: 0px !important;
-            padding: 0px !important;
-            display: none !important;
-        }
-    </style>
-""", unsafe_allow_html=True)
-
-# ---------------- HELPER: INVISIBLE AUDIO PLAYER ----------------
+# ---------------- HELPER: SANDBOX AUDIO PLAYER ----------------
+# This uses an HTML component with height=0 to ensure NO layout shift
 def autoplay_audio(file_path: str):
     with open(file_path, "rb") as f:
         data = f.read()
         b64 = base64.b64encode(data).decode()
-        # Strictly hidden HTML
-        md = f"""
-            <audio autoplay>
+        
+        sound_html = f"""
+            <audio autoplay="true">
             <source src="data:audio/mp3;base64,{b64}" type="audio/mp3">
             </audio>
-            """
-        st.markdown(md, unsafe_allow_html=True)
+        """
+        # This creates an invisible iframe that cannot push UI elements
+        components.html(sound_html, height=0, width=0)
 
 # ---------------- SIDEBAR ----------------
 with st.sidebar:
-    # 1. Initialize the Audio Placeholder HERE (Hidden from main UI)
-    audio_placeholder = st.empty()
-
-    # 2. Logo & Instructions
     if os.path.exists("NIELIT-LOGO.png"):
         st.image("NIELIT-LOGO.png", use_container_width=True)
     else:
@@ -93,7 +79,6 @@ with col1:
 # --- COLUMN 2: OUTPUT (PRE-ALLOCATED) ---
 with col2:
     st.subheader("2. AI Analysis")
-    # Reserve space immediately so layout doesn't jump later
     image_placeholder = st.empty()
     text_placeholder = st.empty()
 
@@ -106,7 +91,7 @@ if input_buffer:
         # Process
         gesture_name, annotated_image = classify_gesture(frame)
 
-        # --- UPDATE UI (In Place) ---
+        # --- UPDATE UI ---
         image_placeholder.image(annotated_image, caption="Computer Vision View", use_container_width=True)
 
         if gesture_name is None:
@@ -117,16 +102,14 @@ if input_buffer:
             text_placeholder.success(f"### Detected: {gesture_name}")
 
             # --- AUDIO LOGIC ---
-            # Only play if the gesture CHANGED or hasn't been spoken yet
             if "last_spoken" not in st.session_state or st.session_state.last_spoken != gesture_name:
                 audio_file = speak(gesture_name)
                 st.session_state.last_spoken = gesture_name
                 st.session_state.audio_path = audio_file
                 
-                # --- INJECT AUDIO INTO SIDEBAR ---
-                # This puts the HTML in the sidebar placeholder, keeping main UI stable
-                with audio_placeholder:
-                    autoplay_audio(audio_file)
+                # --- PLAY AUDIO (SANDBOXED) ---
+                # This runs in a hidden iframe, totally separate from your layout
+                autoplay_audio(audio_file)
 
     except Exception as e:
         text_placeholder.error(f"Error processing image: {e}")
