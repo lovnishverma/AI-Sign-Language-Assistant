@@ -15,21 +15,24 @@ st.set_page_config(
     layout="wide"
 )
 
-# ---------------- HELPER: INVISIBLE AUDIO PLAYER ----------------
+# ---------------- HELPER: SHAKE-PROOF AUDIO PLAYER ----------------
 def autoplay_audio(file_path: str):
     with open(file_path, "rb") as f:
         data = f.read()
         b64 = base64.b64encode(data).decode()
+        # We wrap the audio in a div with strict 0 height and hidden overflow
+        # This prevents the browser from adding any "ghost" padding
         md = f"""
-            <audio autoplay style="display:none;">
-            <source src="data:audio/mp3;base64,{b64}" type="audio/mp3">
-            </audio>
+            <div style="padding:0; margin:0; height:0; width:0; overflow:hidden; display:none;">
+                <audio autoplay>
+                <source src="data:audio/mp3;base64,{b64}" type="audio/mp3">
+                </audio>
+            </div>
             """
         st.markdown(md, unsafe_allow_html=True)
 
 # ---------------- SIDEBAR ----------------
 with st.sidebar:
-    # --- LOGO SECTION ---
     if os.path.exists("NIELIT-LOGO.png"):
         st.image("NIELIT-LOGO.png", use_container_width=True)
     else:
@@ -51,7 +54,6 @@ with st.sidebar:
     - 👌 OK
     - 👆 Pointing / Yes
     """)
-    
     st.divider()
     st.markdown("Developed by **Arshbir Singh**")
 
@@ -74,53 +76,52 @@ with col1:
         upl = st.file_uploader("Upload Image", type=["jpg", "png", "jpeg"])
         if upl: input_buffer = upl
 
+# --- COLUMN 2: OUTPUT (PRE-ALLOCATED PLACEHOLDERS) ---
+with col2:
+    st.subheader("2. AI Analysis")
+    # We create empty containers FIRST. This reserves the layout structure.
+    # The app will update these containers instead of redrawing the whole column.
+    image_placeholder = st.empty()
+    text_placeholder = st.empty()
+    audio_placeholder = st.empty() # Invisible container for sound
+
 # --- PROCESSING ---
 if input_buffer:
     try:
-        # Load Image
         image = Image.open(input_buffer).convert("RGB")
         frame = np.array(image)
 
-        # Process with AI
+        # Process
         gesture_name, annotated_image = classify_gesture(frame)
 
-        # --- COLUMN 2: OUTPUT ---
-        with col2:
-            st.subheader("2. AI Analysis")
-            
-            # Display image
-            st.image(annotated_image, caption="Computer Vision View", use_container_width=True)
+        # --- UPDATE PLACEHOLDERS (NO LAYOUT SHIFT) ---
+        
+        # 1. Update Image
+        image_placeholder.image(annotated_image, caption="Computer Vision View", use_container_width=True)
 
-            st.divider()
+        # 2. Update Text
+        if gesture_name is None:
+            text_placeholder.error("⚠️ No hand detected. Please ensure your hand is in frame.")
+        elif gesture_name == "UNKNOWN":
+            text_placeholder.warning("❓ Gesture detected but not recognized.\nTry: Peace Sign, Thumbs Up, Open Palm, or Fist.")
+        else:
+            text_placeholder.success(f"### Detected: {gesture_name}")
 
-            if gesture_name is None:
-                st.error("⚠️ No hand detected. Please ensure your hand is in frame.")
-            elif gesture_name == "UNKNOWN":
-                st.warning("❓ Gesture detected but not recognized.")
-                st.info("Try: Peace Sign, Thumbs Up, Open Palm, or Fist.")
-            else:
-                st.success(f"### Detected: {gesture_name}")
+            # 3. Handle Audio (Logic Only)
+            if "last_spoken" not in st.session_state or st.session_state.last_spoken != gesture_name:
+                audio_file = speak(gesture_name)
+                st.session_state.last_spoken = gesture_name
+                st.session_state.audio_path = audio_file
                 
-                # --- AUDIO HANDLING ---
-                # Check if we need to generate new audio
-                if "last_spoken" not in st.session_state or st.session_state.last_spoken != gesture_name:
-                    audio_file = speak(gesture_name)
-                    st.session_state.last_spoken = gesture_name
-                    st.session_state.audio_path = audio_file
-                    
-                    # Play Audio IMMEDIATELY using invisible HTML
+                # 4. Inject Audio into the INVISIBLE placeholder
+                # This ensures the audio code doesn't touch the visible image/text areas
+                with audio_placeholder:
                     autoplay_audio(audio_file)
-                
-                # Re-play if the user just refreshed but the gesture is the same
-                # (Optional: remove this if you only want it to speak once per new gesture)
-                elif "audio_path" in st.session_state:
-                     # This ensures it doesn't loop annoyingly, only plays on new detection
-                     pass 
 
     except Exception as e:
-        st.error(f"Error processing image: {e}")
+        text_placeholder.error(f"Error processing image: {e}")
 
 else:
+    # Default state if no image
     with col2:
-        st.info("Waiting for input...")
-        st.markdown("Please use the camera or upload an image to begin.")
+        image_placeholder.info("Waiting for input...")
