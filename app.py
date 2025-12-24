@@ -2,6 +2,7 @@ import streamlit as st
 import numpy as np
 from PIL import Image
 import os
+import base64
 
 # Local modules
 from gesture_classifier import classify_gesture
@@ -13,6 +14,18 @@ st.set_page_config(
     page_icon="🤟",
     layout="wide"
 )
+
+# ---------------- HELPER: INVISIBLE AUDIO PLAYER ----------------
+def autoplay_audio(file_path: str):
+    with open(file_path, "rb") as f:
+        data = f.read()
+        b64 = base64.b64encode(data).decode()
+        md = f"""
+            <audio autoplay style="display:none;">
+            <source src="data:audio/mp3;base64,{b64}" type="audio/mp3">
+            </audio>
+            """
+        st.markdown(md, unsafe_allow_html=True)
 
 # ---------------- SIDEBAR ----------------
 with st.sidebar:
@@ -41,11 +54,6 @@ with st.sidebar:
     
     st.divider()
     st.markdown("Developed by **Arshbir Singh**")
-    
-    # --- AUDIO PLAYER (HIDDEN HERE TO PREVENT SHAKING) ---
-    # We create a placeholder in the sidebar for the audio player
-    # so it doesn't push the main UI elements up and down.
-    audio_placeholder = st.empty()
 
 # ---------------- MAIN UI ----------------
 st.title("🤟 Hand2Voice: AI Sign Language Assistant")
@@ -96,16 +104,18 @@ if input_buffer:
                 # --- AUDIO HANDLING ---
                 # Check if we need to generate new audio
                 if "last_spoken" not in st.session_state or st.session_state.last_spoken != gesture_name:
-                    # Removed st.spinner to prevent layout jump
                     audio_file = speak(gesture_name)
                     st.session_state.last_spoken = gesture_name
                     st.session_state.audio_path = audio_file
+                    
+                    # Play Audio IMMEDIATELY using invisible HTML
+                    autoplay_audio(audio_file)
                 
-                # --- PLAY AUDIO (IN SIDEBAR) ---
-                # We render the audio player in the sidebar placeholder we created earlier
-                if "audio_path" in st.session_state:
-                    with audio_placeholder:
-                        st.audio(st.session_state.audio_path, format="audio/mp3", autoplay=True)
+                # Re-play if the user just refreshed but the gesture is the same
+                # (Optional: remove this if you only want it to speak once per new gesture)
+                elif "audio_path" in st.session_state:
+                     # This ensures it doesn't loop annoyingly, only plays on new detection
+                     pass 
 
     except Exception as e:
         st.error(f"Error processing image: {e}")
