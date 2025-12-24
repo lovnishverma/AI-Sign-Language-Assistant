@@ -15,7 +15,6 @@ st.set_page_config(
 )
 
 # ---------------- SESSION STATE ----------------
-# We use this to prevent re-processing the same image repeatedly
 if "last_image_id" not in st.session_state:
     st.session_state.last_image_id = None
 if "gesture" not in st.session_state:
@@ -24,14 +23,7 @@ if "audio" not in st.session_state:
     st.session_state.audio = None
 
 # ---------------- HEADER ----------------
-st.markdown(
-    "<h1 style='text-align:center'>🤟 Hand2Voice</h1>",
-    unsafe_allow_html=True
-)
-st.markdown(
-    "<p style='text-align:center;color:#6c757d'>Hand Gesture to Voice Conversion System</p>",
-    unsafe_allow_html=True
-)
+st.markdown("<h1 style='text-align:center'>🤟 Hand2Voice</h1>", unsafe_allow_html=True)
 
 # ---------------- INPUT SECTION ----------------
 st.subheader("📸 Capture or Upload Gesture")
@@ -43,11 +35,7 @@ input_source = None
 
 # TAB 1: Upload
 with tab1:
-    uploaded = st.file_uploader(
-        "Upload a clear image of your hand gesture",
-        type=["jpg", "jpeg", "png"],
-        key="uploader"
-    )
+    uploaded = st.file_uploader("Upload Image", type=["jpg", "png", "jpeg"], key="uploader")
     if uploaded:
         input_buffer = uploaded
         input_source = "upload"
@@ -59,55 +47,38 @@ with tab2:
         input_buffer = camera_img
         input_source = "camera"
 
-# ---------------- AUTO-PROCESSING ----------------
-# We process immediately if an image is present
+# ---------------- AUTO-PROCESSING (NO BUTTON) ----------------
 if input_buffer is not None:
-    # Convert buffer to image
+    # 1. Convert buffer to image
     image = Image.open(input_buffer).convert("RGB")
     frame = np.array(image)
 
-    # Display the Input Image
-    st.divider()
-    st.image(image, caption="Input Gesture", use_column_width=True)
-
-    # PROCESSING LOGIC
-    # We generate a unique ID for the image to avoid re-running TTS on every refresh
-    # For upload: use file ID. For camera: use buffer size/data hash equivalent
+    # 2. Generate a unique ID for this specific image
+    # (Prevents running AI twice on the same photo)
     current_image_id = f"{input_source}-{input_buffer.size}"
 
-    # Only run AI + TTS if it's a NEW image
+    # 3. Only Process if it's a NEW image
     if st.session_state.last_image_id != current_image_id:
         with st.spinner("Analyzing gesture..."):
             st.session_state.gesture = classify_gesture(frame)
             st.session_state.audio = speak(st.session_state.gesture)
             st.session_state.last_image_id = current_image_id
 
-    # Display Results (retrieved from Session State)
+    # 4. Display Results
+    st.divider()
+    st.image(image, caption="Captured Gesture", width=300)
+    
     if st.session_state.gesture:
         if st.session_state.gesture == "UNKNOWN":
-            st.warning("Gesture not recognized. Try adjusting your hand.")
+            st.warning("Gesture not recognized. Try showing your hand clearly.")
         else:
             st.success(f"Detected Gesture: **{st.session_state.gesture}**")
             
     if st.session_state.audio:
         st.audio(st.session_state.audio)
 
-# ---------------- INSTRUCTIONS / RESET ----------------
-if input_buffer is None:
-    st.info("Waiting for image... (Take a photo or upload file)")
-
-# Reset Logic
-if input_source == "upload":
-    if st.button("🔄 Clear Upload"):
-        st.session_state.last_image_id = None
-        st.rerun()
-elif input_source == "camera":
-    st.caption("To try again, click **'Clear photo'** on the camera above.")
+else:
+    st.info("Waiting for image... Take a photo or upload a file.")
 
 # ---------------- FOOTER ----------------
-year = datetime.now().year
-st.markdown(
-    f"<hr><p style='text-align:center;font-size:0.85rem;color:#6c757d'>"
-    f"© {year} Arshbir Singh · All rights reserved</p>",
-    unsafe_allow_html=True
-)
+st.markdown("<hr><p style='text-align:center;color:grey'>© 2025 Arshbir Singh</p>", unsafe_allow_html=True)
