@@ -1,20 +1,17 @@
 """
 Hand2Voice: AI-Powered Sign Language Assistant
 ----------------------------------------------
-Version: 10.0.0 (Gold Master)
+Version: 11.0.0 (Footer Fix)
 Author: Arshbir Singh
-Organization: NIELIT with IIT Ropar
+Organization: Government Research / NIELIT
 Date: 2025-12-24
 
 Description:
-A production-ready accessibility tool that translates hand gestures into spoken audio
-using MediaPipe (Computer Vision) and Euclidean Geometry logic.
+A production-ready accessibility tool that translates hand gestures into spoken audio.
 
-Features:
-- 🔒 Rock-Solid Layout (No UI Shaking)
-- 🧠 Rotation-Invariant Detection
-- ⚡ Zero-Latency Audio Feedback
-- 🎨 Professional UI & Branding
+Fixes in v11.0:
+- Added bottom padding to main container so Footer doesn't overlap text.
+- Enforced Z-Index layering to keep alerts visible.
 """
 
 import streamlit as st
@@ -44,8 +41,7 @@ STABILIZATION_CSS = """
         /* A. GLOBAL SCROLLBAR LOCK */
         html { overflow-y: scroll; }
         
-        /* B. CONTAINER LOCK (The Anti-Shake Fix) */
-        /* Forces main visual containers to be rigid */
+        /* B. CONTAINER LOCK */
         div[data-testid="stImage"] {
             height: 450px !important;
             width: 100% !important;
@@ -58,7 +54,6 @@ STABILIZATION_CSS = """
             overflow: hidden;
         }
         
-        /* Ensure images fit perfectly */
         div[data-testid="stImage"] > img {
             height: 100% !important;
             width: auto !important;
@@ -73,11 +68,18 @@ STABILIZATION_CSS = """
             background-color: transparent !important;
         }
 
-        /* D. UI CLEANUP */
+        /* D. UI CLEANUP & ANIMATION STOPPER */
         .stAlert { transition: none !important; }
         audio { display: none; }
         
-        /* E. FOOTER DESIGN */
+        /* E. FOOTER SPACING FIX (The Solution) */
+        /* We add huge bottom padding to the main block so content stops BEFORE the footer */
+        .block-container {
+            padding-top: 2rem;
+            padding-bottom: 5rem; /* Space for the footer */
+        }
+        
+        /* F. FOOTER DESIGN */
         .footer {
             position: fixed;
             bottom: 0;
@@ -89,7 +91,7 @@ STABILIZATION_CSS = """
             padding: 10px;
             font-size: 14px;
             border-top: 1px solid #ddd;
-            z-index: 100;
+            z-index: 999; /* Ensure it stays on top */
         }
     </style>
 """
@@ -107,7 +109,7 @@ def inject_css():
 
 # --- 3. INVISIBLE AUDIO ENGINE ---
 def play_audio_js(file_path):
-    """Executes audio playback via pure JavaScript (Zero Layout Shift)."""
+    """Executes audio playback via pure JavaScript."""
     try:
         with open(file_path, "rb") as f:
             data = f.read()
@@ -147,14 +149,12 @@ def render_status_box(text, color, icon):
     """, unsafe_allow_html=True)
 
 def render_sidebar():
-    """Renders the navigation sidebar with instructions."""
+    """Renders the navigation sidebar."""
     with st.sidebar:
-        # Branding
         logo = load_image(LOGO_FILE)
         if logo: 
             st.image(logo, use_container_width=True)
         
-        # Visual Aid
         if os.path.exists(GIF_FILE):
              st.image(GIF_FILE, caption="MediaPipe Hand Tracking")
         else:
@@ -162,18 +162,16 @@ def render_sidebar():
 
         st.divider()
 
-        # Instructions
         st.subheader("📖 How to Use")
         st.markdown("""
         1. **Select Input:** Choose 'Camera' or 'Upload'.
-        2. **Capture:** Click the button to capture a frame.
-        3. **Wait:** The AI will analyze your hand.
-        4. **Listen:** The app will speak the gesture.
+        2. **Capture:** Click button to capture.
+        3. **Wait:** AI analyzes hand.
+        4. **Listen:** Hear the result.
         """)
         
         st.divider()
         
-        # Supported Gestures List
         st.subheader("✌️ Supported Signs")
         st.markdown("""
         | Gesture | Meaning |
@@ -223,7 +221,7 @@ def main():
         try:
             # 1. Load Image
             img = Image.open(input_buffer).convert("RGB")
-            # 2. Force Standard Aspect Ratio (640x480)
+            # 2. Resize
             img = ImageOps.fit(img, (640, 480), method=Image.Resampling.LANCZOS)
             frame = np.array(img)
 
@@ -250,7 +248,7 @@ def main():
         except Exception as e:
             st.error(f"System Error: {e}")
     else:
-        # --- EMPTY STATE (Maintains Layout Stability) ---
+        # --- EMPTY STATE ---
         with result_container:
             placeholder = Image.new("RGB", (640, 480), (240, 240, 240))
             st.image(placeholder, caption="Waiting for input...", use_container_width=True)
