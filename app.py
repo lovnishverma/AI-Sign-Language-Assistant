@@ -3,7 +3,7 @@ import numpy as np
 from PIL import Image
 from datetime import datetime
 
-# Assuming these are your local modules
+# Local modules
 from gesture_classifier import classify_gesture
 from tts import speak
 
@@ -15,9 +15,13 @@ st.set_page_config(
 )
 
 # ---------------- SESSION STATE ----------------
-for k in ["image", "gesture", "audio"]:
-    if k not in st.session_state:
-        st.session_state[k] = None
+# We use this to prevent re-processing the same image repeatedly
+if "last_image_id" not in st.session_state:
+    st.session_state.last_image_id = None
+if "gesture" not in st.session_state:
+    st.session_state.gesture = None
+if "audio" not in st.session_state:
+    st.session_state.audio = None
 
 # ---------------- HEADER ----------------
 st.markdown(
@@ -32,72 +36,73 @@ st.markdown(
 # ---------------- INPUT SECTION ----------------
 st.subheader("📸 Capture or Upload Gesture")
 
-# Create tabs to switch between Upload and Camera
 tab1, tab2 = st.tabs(["📤 Upload Image", "📷 Use Camera"])
 
 input_buffer = None
+input_source = None
 
+# TAB 1: Upload
 with tab1:
     uploaded = st.file_uploader(
         "Upload a clear image of your hand gesture",
-        type=["jpg", "jpeg", "png"]
+        type=["jpg", "jpeg", "png"],
+        key="uploader"
     )
     if uploaded:
         input_buffer = uploaded
+        input_source = "upload"
 
+# TAB 2: Camera
 with tab2:
-    camera_img = st.camera_input("Take a picture")
+    camera_img = st.camera_input("Take a picture", key="camera")
     if camera_img:
         input_buffer = camera_img
+        input_source = "camera"
 
-# ---------------- PROCESSING ----------------
-process = st.button("▶ Process Gesture", use_container_width=True)
+# ---------------- AUTO-PROCESSING ----------------
+# We process immediately if an image is present
+if input_buffer is not None:
+    # Convert buffer to image
+    image = Image.open(input_buffer).convert("RGB")
+    frame = np.array(image)
 
-if process:
-    if input_buffer is None:
-        st.warning("Please upload an image or take a photo first.")
-    else:
-        # Open image from either source (Upload or Camera)
-        image = Image.open(input_buffer).convert("RGB")
-        st.session_state.image = image
-        
-        frame = np.array(image)
+    # Display the Input Image
+    st.divider()
+    st.image(image, caption="Input Gesture", use_column_width=True)
 
+    # PROCESSING LOGIC
+    # We generate a unique ID for the image to avoid re-running TTS on every refresh
+    # For upload: use file ID. For camera: use buffer size/data hash equivalent
+    current_image_id = f"{input_source}-{input_buffer.size}"
+
+    # Only run AI + TTS if it's a NEW image
+    if st.session_state.last_image_id != current_image_id:
         with st.spinner("Analyzing gesture..."):
             st.session_state.gesture = classify_gesture(frame)
-        
-        with st.spinner("Generating voice output..."):
             st.session_state.audio = speak(st.session_state.gesture)
+            st.session_state.last_image_id = current_image_id
 
-# ---------------- DISPLAY RESULTS ----------------
-if st.session_state.image is not None:
-    st.divider()
-    st.image(
-        st.session_state.image,
-        caption="Input Gesture",
-        use_column_width=True
-    )
+    # Display Results (retrieved from Session State)
+    if st.session_state.gesture:
+        if st.session_state.gesture == "UNKNOWN":
+            st.warning("Gesture not recognized. Try adjusting your hand.")
+        else:
+            st.success(f"Detected Gesture: **{st.session_state.gesture}**")
+            
+    if st.session_state.audio:
+        st.audio(st.session_state.audio)
 
-if st.session_state.gesture is not None:
-    if st.session_state.gesture == "UNKNOWN":
-        st.warning("Gesture not recognized. Try another image.")
-    else:
-        st.success(f"Detected Gesture: **{st.session_state.gesture}**")
+# ---------------- INSTRUCTIONS / RESET ----------------
+if input_buffer is None:
+    st.info("Waiting for image... (Take a photo or upload file)")
 
-if st.session_state.audio is not None:
-    st.audio(st.session_state.audio)
-
-# ---------------- RESET ----------------
-if st.session_state.image is not None:
-    st.divider()
-    if st.button("🔄 Start Over"):
-        for k in ["image", "gesture", "audio"]:
-            st.session_state[k] = None
+# Reset Logic
+if input_source == "upload":
+    if st.button("🔄 Clear Upload"):
+        st.session_state.last_image_id = None
         st.rerun()
-
-# ---------------- EMPTY STATE ----------------
-if st.session_state.image is None:
-    st.info("Waiting for image input...")
+elif input_source == "camera":
+    st.caption("To try again, click **'Clear photo'** on the camera above.")
 
 # ---------------- FOOTER ----------------
 year = datetime.now().year
