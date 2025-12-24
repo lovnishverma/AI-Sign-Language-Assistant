@@ -1,0 +1,13 @@
+{
+  "gestures": {
+    "Hello": {
+      "pattern": "open_palm"
+    },
+    "Yes": {
+      "pattern": "fist"
+    },
+    "No": {
+      "pattern": "two_fingers"
+    }
+  }
+}
