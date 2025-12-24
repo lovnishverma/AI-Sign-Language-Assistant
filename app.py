@@ -6,17 +6,17 @@ It utilizes MediaPipe for computer vision and Google TTS for audio synthesis.
 
 Key Features:
 - Rotation-invariant gesture recognition (Euclidean geometry).
-- Zero-layout-shift audio playback (Absolute Positioning Fix).
-- Layout Locking for Images & Scrollbar (Prevents Jitter).
+- Zero-layout-shift audio playback (Absolute Positioning + CSS Hiding).
+- Pixel-Perfect Status Box (Prevents Vertical Jitter).
 
 Author: Arshbir Singh
 Date: 2025-12-24
-Version: 4.0.0 (FINAL STABLE)
+Version: 5.0.0 (Nuclear Stability)
 """
 
 import streamlit as st
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 import os
 import base64
 import streamlit.components.v1 as components
@@ -30,50 +30,30 @@ PAGE_TITLE = "Hand2Voice"
 PAGE_ICON = "🤟"
 LAYOUT_MODE = "wide"
 LOGO_PATH = "NIELIT-LOGO.png"
-GIF_PATH = "hand_animation.gif" # Optional local file
-GIF_URL = "https://mediapipe.dev/images/mobile/hand_tracking_3d_android_gpu.gif" # Fallback
+GIF_PATH = "hand_animation.gif" # Ensure this file exists
+GIF_URL = "https://mediapipe.dev/images/mobile/hand_tracking_3d_android_gpu.gif"
 
-# --- CSS STABILIZATION (The "Rock Solid" Fixes) ---
+# --- CSS STABILIZATION (The Fix) ---
 STABILIZATION_CSS = """
     <style>
         /* 1. FORCE SCROLLBAR VISIBILITY */
-        /* Prevents the entire page from shifting Left/Right when content changes height */
-        html {
-            overflow-y: scroll;
-        }
+        /* Stops "Left-Right" jumping when content length changes */
+        html { overflow-y: scroll; }
 
-        /* 2. LOCK SIDEBAR IMAGE HEIGHT */
-        /* Prevents the sidebar from "popping" open when the GIF loads */
-        [data-testid="stSidebar"] [data-testid="stImage"] {
-            min-height: 150px;
-            transition: none;
-        }
-
-        /* 3. LOCK MAIN IMAGE CONTAINER */
-        /* Reserves space for the camera feed so it doesn't collapse on refresh */
-        div[data-testid="stImage"] {
-            min-height: 400px; 
-            display: flex;
-            align-items: center;
-            justify-content: center;
+        /* 2. LOCK IMAGE HEIGHTS */
+        /* Forces image containers to hold their ground */
+        [data-testid="stSidebar"] [data-testid="stImage"] { min-height: 150px; }
+        div[data-testid="stImage"] { min-height: 400px; display: flex; align-items: center; justify-content: center; }
+        
+        /* 3. NUCLEAR AUDIO HIDING */
+        /* This hides the ENTIRE container that holds the audio player */
+        /* The :has() selector ensures the wrapper div is also 0px high */
+        .element-container:has(iframe) {
+            display: none !important;
         }
         
-        /* 4. DISABLE ANIMATIONS */
-        /* Stops Streamlit from animating the "Detected" alert box */
-        .stAlert { transition: none !important; }
-        .element-container { transition: none !important; }
-
-        /* 5. NUCLEAR AUDIO FIX (Absolute Positioning) */
-        /* Removes the hidden audio player from the document flow entirely */
-        iframe {
-            position: fixed !important;
-            top: -9999px;
-            left: -9999px;
-            width: 0px;
-            height: 0px;
-            border: none;
-            display: none;
-        }
+        /* 4. REMOVE DEFAULT PADDING */
+        .block-container { padding-top: 2rem; }
     </style>
 """
 
@@ -88,7 +68,6 @@ def play_audio_js(file_path: str) -> None:
             data = f.read()
             b64 = base64.b64encode(data).decode()
             
-            # JavaScript to create an Audio object in memory and play it
             js_code = f"""
                 <script>
                     var audio = new Audio("data:audio/mp3;base64,{b64}");
@@ -102,22 +81,43 @@ def play_audio_js(file_path: str) -> None:
     except Exception as e:
         st.error(f"Error playing audio: {e}")
 
+def render_custom_status(text: str, bg_color: str, icon: str) -> None:
+    """
+    Renders a status message with FIXED height to prevent vertical shaking.
+    We use HTML instead of st.success/st.error to guarantee exact pixel dimensions.
+    """
+    st.markdown(f"""
+        <div style="
+            background-color: {bg_color};
+            color: #155724;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            border: 1px solid #c3e6cb;
+        ">
+            <span style="font-size: 24px; margin-right: 10px;">{icon}</span>
+            {text}
+        </div>
+    """, unsafe_allow_html=True)
+
 def render_sidebar() -> None:
     """Renders the sidebar content."""
     with st.sidebar:
-        # 1. Logo
         if os.path.exists(LOGO_PATH):
             st.image(LOGO_PATH, use_container_width=True)
         else:
             st.warning(f"⚠️ Upload '{LOGO_PATH}'")
 
-        # 2. Animation (Prioritize local file for speed)
+        # Animation (Prioritize local file)
         if os.path.exists(GIF_PATH):
             st.image(GIF_PATH, caption="MediaPipe Hand Tracking")
         else:
             st.image(GIF_URL, caption="MediaPipe Hand Tracking (Web)")
         
-        # 3. Instructions
         st.title("How to use")
         st.markdown("""
         1. **Enable Camera** or **Upload Image**.
@@ -162,28 +162,36 @@ def main() -> None:
     # --- OUTPUT ---
     with col2:
         st.subheader("2. AI Analysis")
-        # Reserve container space
         result_container = st.container()
 
     # --- PROCESSING ---
     if input_buffer:
         try:
             image = Image.open(input_buffer).convert("RGB")
+            
+            # RESIZE IMAGE TO FIXED DIMENSIONS
+            # This prevents shaking if the webcam aspect ratio glitches slightly
+            image = ImageOps.fit(image, (640, 480), method=Image.Resampling.LANCZOS)
             frame = np.array(image)
 
             gesture_name, annotated_image = classify_gesture(frame)
 
             with result_container:
+                # 1. Display Image
                 st.image(annotated_image, caption="Computer Vision View", use_container_width=True)
 
+                # 2. Display Status (Using Custom Fixed-Height Box)
                 if gesture_name is None:
-                    st.error("⚠️ No hand detected. Please ensure your hand is in frame.")
+                    # Red Box
+                    render_custom_status("No hand detected. Place hand in frame.", "#f8d7da", "⚠️")
                 elif gesture_name == "UNKNOWN":
-                    st.warning("❓ Gesture detected but not recognized.")
+                    # Yellow Box
+                    render_custom_status("Gesture detected but not recognized.", "#fff3cd", "❓")
                 else:
-                    st.success(f"### Detected: {gesture_name}")
+                    # Green Box
+                    render_custom_status(f"Detected: {gesture_name}", "#d4edda", "✅")
 
-                    # --- Audio Logic ---
+                    # 3. Audio Logic
                     if "last_spoken" not in st.session_state or st.session_state.last_spoken != gesture_name:
                         audio_file = speak(gesture_name)
                         st.session_state.last_spoken = gesture_name
