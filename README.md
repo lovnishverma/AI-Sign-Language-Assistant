@@ -1,11 +1,9 @@
 ---
 title: Hand2Voice
-emoji: 🚀
+emoji: 🤟
 colorFrom: gray
 colorTo: indigo
-sdk: docker
+sdk: streamlit
 pinned: false
-short_description: 'Converting Hand Gestures into Speech using Computer Vision '
+short_description: 'Converting Hand Gestures into Speech using Computer Vision'
 ---
-
-Check out the configuration reference at https://huggingface.co/docs/hub/spaces-config-reference
