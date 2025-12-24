@@ -7,11 +7,11 @@ It utilizes MediaPipe for computer vision and Google TTS for audio synthesis.
 Key Features:
 - Rotation-invariant gesture recognition (Euclidean geometry).
 - Zero-layout-shift audio playback (Absolute Positioning Fix).
-- Dual input modes: Camera and File Upload.
+- Layout Locking for Images (Prevents Sidebar Jitter).
 
 Author: Arshbir Singh
 Date: 2025-12-24
-Version: 2.4.0 (Absolute Position Fix)
+Version: 3.0.0 (Layout Locked)
 """
 
 import streamlit as st
@@ -30,13 +30,20 @@ PAGE_TITLE = "Hand2Voice"
 PAGE_ICON = "🤟"
 LAYOUT_MODE = "wide"
 LOGO_PATH = "NIELIT-LOGO.png"
+GIF_PATH = "hand_animation.gif" # Ensure you downloaded this file!
+GIF_URL = "https://mediapipe.dev/images/mobile/hand_tracking_3d_android_gpu.gif" # Fallback
 
 # --- CSS STABILIZATION (The Fix) ---
-# We use 'position: fixed' on the iframe to remove it from the layout flow entirely.
-# This ensures that no matter where the audio player loads, it cannot push pixels around.
 STABILIZATION_CSS = """
     <style>
-        /* 1. Prevent Image Collapse */
+        /* 1. LOCK SIDEBAR IMAGE HEIGHT */
+        /* This prevents the sidebar from jumping while images load */
+        [data-testid="stSidebar"] [data-testid="stImage"] {
+            min-height: 150px;
+            transition: none;
+        }
+
+        /* 2. LOCK MAIN IMAGE HEIGHT */
         div[data-testid="stImage"] {
             min-height: 400px; 
             display: flex;
@@ -44,23 +51,19 @@ STABILIZATION_CSS = """
             justify-content: center;
         }
         
-        /* 2. Disable Alert Animations */
-        .stAlert {
-            transition: none !important;
-        }
+        /* 3. DISABLE ANIMATIONS */
+        .stAlert { transition: none !important; }
+        .element-container { transition: none !important; }
 
-        /* 3. ABSOLUTE POSITIONING FOR AUDIO IFRAME (The Nuclear Fix) */
-        /* This targets the specific iframe Streamlit uses for components.html */
-        iframe[title="streamlit.components.v1.components.html"] {
+        /* 4. NUCLEAR AUDIO FIX (Absolute Positioning) */
+        iframe {
             position: fixed !important;
-            top: 0;
-            left: 0;
+            top: -9999px;
+            left: -9999px;
             width: 0px;
             height: 0px;
             border: none;
-            opacity: 0;
-            pointer-events: none;
-            z-index: -1;
+            display: none;
         }
     </style>
 """
@@ -70,10 +73,7 @@ def inject_custom_css() -> None:
     st.markdown(STABILIZATION_CSS, unsafe_allow_html=True)
 
 def play_audio_js(file_path: str) -> None:
-    """
-    Plays audio using a hidden JS trigger.
-    The CSS above ensures this component has ABSOLUTELY NO layout footprint.
-    """
+    """Plays audio using a hidden JS trigger with zero layout footprint."""
     try:
         with open(file_path, "rb") as f:
             data = f.read()
@@ -85,7 +85,6 @@ def play_audio_js(file_path: str) -> None:
                     audio.play();
                 </script>
             """
-            # We create the component. The CSS will force it to position:fixed
             components.html(js_code, height=0, width=0)
             
     except FileNotFoundError:
@@ -94,18 +93,22 @@ def play_audio_js(file_path: str) -> None:
         st.error(f"Error playing audio: {e}")
 
 def render_sidebar() -> None:
-    """Renders the sidebar content."""
+    """Renders the sidebar content with LOCAL file loading for speed."""
     with st.sidebar:
+        # 1. Logo (Local)
         if os.path.exists(LOGO_PATH):
             st.image(LOGO_PATH, use_container_width=True)
         else:
-            st.warning(f"Logo not found. Please upload '{LOGO_PATH}'")
+            st.warning(f"⚠️ Upload '{LOGO_PATH}'")
 
-        st.image(
-            "https://mediapipe.dev/images/mobile/hand_tracking_3d_android_gpu.gif",
-            caption="MediaPipe Hand Tracking"
-        )
+        # 2. Animation (Try Local first, then URL)
+        # Using local file stops the network lag that causes shaking
+        if os.path.exists(GIF_PATH):
+            st.image(GIF_PATH, caption="MediaPipe Hand Tracking")
+        else:
+            st.image(GIF_URL, caption="MediaPipe Hand Tracking (Web)")
         
+        # 3. Instructions
         st.title("How to use")
         st.markdown("""
         1. **Enable Camera** or **Upload Image**.
@@ -125,12 +128,7 @@ def render_sidebar() -> None:
 
 def main() -> None:
     """Main application execution flow."""
-    st.set_page_config(
-        page_title=PAGE_TITLE,
-        page_icon=PAGE_ICON,
-        layout=LAYOUT_MODE
-    )
-    
+    st.set_page_config(page_title=PAGE_TITLE, page_icon=PAGE_ICON, layout=LAYOUT_MODE)
     inject_custom_css()
     render_sidebar()
 
@@ -166,11 +164,7 @@ def main() -> None:
             gesture_name, annotated_image = classify_gesture(frame)
 
             with result_container:
-                st.image(
-                    annotated_image, 
-                    caption="Computer Vision View", 
-                    use_container_width=True
-                )
+                st.image(annotated_image, caption="Computer Vision View", use_container_width=True)
 
                 if gesture_name is None:
                     st.error("⚠️ No hand detected. Please ensure your hand is in frame.")
@@ -183,8 +177,6 @@ def main() -> None:
                     if "last_spoken" not in st.session_state or st.session_state.last_spoken != gesture_name:
                         audio_file = speak(gesture_name)
                         st.session_state.last_spoken = gesture_name
-                        
-                        # Trigger Audio - CSS handles the hidden positioning
                         play_audio_js(audio_file)
 
         except Exception as e:
