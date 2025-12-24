@@ -3,4 +3,5 @@ numpy
 opencv-python-headless
 pillow
 gTTS
-mediapipe
+mediapipe>=0.10.9
+protobuf>=3.20,<4
