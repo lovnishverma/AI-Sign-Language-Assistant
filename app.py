@@ -11,7 +11,7 @@ Key Features:
 
 Author: Arshbir Singh
 Date: 2025-12-24
-Version: 2.1.0 (Production Ready)
+Version: 2.2.0 (Stable Layout Fix)
 """
 
 import streamlit as st
@@ -34,8 +34,8 @@ PAGE_ICON = "🤟"
 LAYOUT_MODE = "wide"
 LOGO_PATH = "NIELIT-LOGO.png"
 
-# Custom CSS to stabilize the layout and prevent "jitter" during updates.
-# We enforce a minimum height on the image container to prevent collapse.
+# Custom CSS to stabilize the layout.
+# We enforce a minimum height on the image container to prevent vertical collapse.
 STABILIZATION_CSS = """
     <style>
         div[data-testid="stImage"] {
@@ -60,10 +60,10 @@ def play_audio_js(file_path: str) -> None:
     """
     Plays an audio file using a hidden JavaScript trigger.
     
-    Why this is used:
-    Standard Streamlit `st.audio` components render an HTML player that takes up space.
-    When the player appears/disappears, it shifts the layout, causing "shaking."
-    This function executes pure JS in a 0x0 iframe, creating no visual footprint.
+    This function uses `components.html` to inject a script tag.
+    CRITICAL: We wrap this in `st.sidebar` in the main logic to ensure
+    it renders outside the main layout flow, preventing "shaking" when
+    the sidebar is closed.
 
     Args:
         file_path (str): Path to the .mp3 file to play.
@@ -90,21 +90,18 @@ def play_audio_js(file_path: str) -> None:
 
 
 def render_sidebar() -> None:
-    """Renders the sidebar with logo, instructions, and credits."""
+    """Renders the sidebar content."""
     with st.sidebar:
-        # 1. Branding
         if os.path.exists(LOGO_PATH):
             st.image(LOGO_PATH, use_container_width=True)
         else:
             st.warning(f"Logo not found. Please upload '{LOGO_PATH}'")
 
-        # 2. visual Aid
         st.image(
             "https://mediapipe.dev/images/mobile/hand_tracking_3d_android_gpu.gif",
             caption="MediaPipe Hand Tracking"
         )
         
-        # 3. Instructions
         st.title("How to use")
         st.markdown("""
         1. **Enable Camera** or **Upload Image**.
@@ -134,7 +131,7 @@ def main() -> None:
         layout=LAYOUT_MODE
     )
     
-    # 2. Initialize UI (CSS & Sidebar)
+    # 2. Initialize UI
     inject_custom_css()
     render_sidebar()
 
@@ -145,7 +142,7 @@ def main() -> None:
     # 4. Layout Setup (Two Columns)
     col1, col2 = st.columns([1, 1])
 
-    # COLUMN 1: INPUT HANDLING
+    # --- COLUMN 1: INPUT HANDLING ---
     with col1:
         st.subheader("1. Input Source")
         tab_cam, tab_upload = st.tabs(["📷 Camera", "📂 Upload"])
@@ -164,7 +161,7 @@ def main() -> None:
             if upl_val: 
                 input_buffer = upl_val
 
-    # COLUMN 2: OUTPUT & PROCESSING
+    # --- COLUMN 2: OUTPUT & PROCESSING ---
     with col2:
         st.subheader("2. AI Analysis")
         # Pre-allocate a container to maintain vertical stability
@@ -197,18 +194,17 @@ def main() -> None:
                 else:
                     st.success(f"### Detected: {gesture_name}")
 
-                    # Audio Playback Logic
-                    # Check Session State to avoid re-playing audio on simple re-renders
+                    # --- Audio Playback Logic ---
                     if "last_spoken" not in st.session_state or st.session_state.last_spoken != gesture_name:
                         
                         # Generate Audio
                         audio_file = speak(gesture_name)
-                        
-                        # Update State
                         st.session_state.last_spoken = gesture_name
                         
-                        # Trigger Audio (Invisible JS Player)
-                        play_audio_js(audio_file)
+                        # FIX: Trigger Audio inside SIDEBAR to avoid Layout Shift
+                        # Even if sidebar is closed, this prevents main layout recalc.
+                        with st.sidebar:
+                            play_audio_js(audio_file)
 
         except Exception as e:
             with result_container:
