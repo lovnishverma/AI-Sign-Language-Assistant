@@ -15,24 +15,38 @@ st.set_page_config(
     layout="wide"
 )
 
-# ---------------- HELPER: SHAKE-PROOF AUDIO PLAYER ----------------
+# ---------------- CSS TO PREVENT SHAKING ----------------
+# This forces any hidden audio players to take up strictly 0 pixels
+st.markdown("""
+    <style>
+        .element-container:has(audio) {
+            height: 0px !important;
+            margin: 0px !important;
+            padding: 0px !important;
+            display: none !important;
+        }
+    </style>
+""", unsafe_allow_html=True)
+
+# ---------------- HELPER: INVISIBLE AUDIO PLAYER ----------------
 def autoplay_audio(file_path: str):
     with open(file_path, "rb") as f:
         data = f.read()
         b64 = base64.b64encode(data).decode()
-        # We wrap the audio in a div with strict 0 height and hidden overflow
-        # This prevents the browser from adding any "ghost" padding
+        # Strictly hidden HTML
         md = f"""
-            <div style="padding:0; margin:0; height:0; width:0; overflow:hidden; display:none;">
-                <audio autoplay>
-                <source src="data:audio/mp3;base64,{b64}" type="audio/mp3">
-                </audio>
-            </div>
+            <audio autoplay>
+            <source src="data:audio/mp3;base64,{b64}" type="audio/mp3">
+            </audio>
             """
         st.markdown(md, unsafe_allow_html=True)
 
 # ---------------- SIDEBAR ----------------
 with st.sidebar:
+    # 1. Initialize the Audio Placeholder HERE (Hidden from main UI)
+    audio_placeholder = st.empty()
+
+    # 2. Logo & Instructions
     if os.path.exists("NIELIT-LOGO.png"):
         st.image("NIELIT-LOGO.png", use_container_width=True)
     else:
@@ -76,14 +90,12 @@ with col1:
         upl = st.file_uploader("Upload Image", type=["jpg", "png", "jpeg"])
         if upl: input_buffer = upl
 
-# --- COLUMN 2: OUTPUT (PRE-ALLOCATED PLACEHOLDERS) ---
+# --- COLUMN 2: OUTPUT (PRE-ALLOCATED) ---
 with col2:
     st.subheader("2. AI Analysis")
-    # We create empty containers FIRST. This reserves the layout structure.
-    # The app will update these containers instead of redrawing the whole column.
+    # Reserve space immediately so layout doesn't jump later
     image_placeholder = st.empty()
     text_placeholder = st.empty()
-    audio_placeholder = st.empty() # Invisible container for sound
 
 # --- PROCESSING ---
 if input_buffer:
@@ -94,12 +106,9 @@ if input_buffer:
         # Process
         gesture_name, annotated_image = classify_gesture(frame)
 
-        # --- UPDATE PLACEHOLDERS (NO LAYOUT SHIFT) ---
-        
-        # 1. Update Image
+        # --- UPDATE UI (In Place) ---
         image_placeholder.image(annotated_image, caption="Computer Vision View", use_container_width=True)
 
-        # 2. Update Text
         if gesture_name is None:
             text_placeholder.error("⚠️ No hand detected. Please ensure your hand is in frame.")
         elif gesture_name == "UNKNOWN":
@@ -107,14 +116,15 @@ if input_buffer:
         else:
             text_placeholder.success(f"### Detected: {gesture_name}")
 
-            # 3. Handle Audio (Logic Only)
+            # --- AUDIO LOGIC ---
+            # Only play if the gesture CHANGED or hasn't been spoken yet
             if "last_spoken" not in st.session_state or st.session_state.last_spoken != gesture_name:
                 audio_file = speak(gesture_name)
                 st.session_state.last_spoken = gesture_name
                 st.session_state.audio_path = audio_file
                 
-                # 4. Inject Audio into the INVISIBLE placeholder
-                # This ensures the audio code doesn't touch the visible image/text areas
+                # --- INJECT AUDIO INTO SIDEBAR ---
+                # This puts the HTML in the sidebar placeholder, keeping main UI stable
                 with audio_placeholder:
                     autoplay_audio(audio_file)
 
@@ -122,6 +132,5 @@ if input_buffer:
         text_placeholder.error(f"Error processing image: {e}")
 
 else:
-    # Default state if no image
     with col2:
         image_placeholder.info("Waiting for input...")
