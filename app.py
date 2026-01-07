@@ -2,7 +2,7 @@
 Hand2Voice: AI-Powered Sign Language Assistant
 ----------------------------------------------
 Version: 11.0.0 (Footer Fix)
-Author: Arshbir Singh
+Author: Lovnish Verma
 Organization: Government Research / NIELIT
 Date: 2025-12-24
 
@@ -32,8 +32,8 @@ LAYOUT = "wide"
 LOGO_FILE = "NIELIT-LOGO.png"
 GIF_FILE = "hand_animation.gif"
 GIF_URL = "https://mediapipe.dev/images/mobile/hand_tracking_3d_android_gpu.gif"
-AUTHOR_NAME = "Arshbir Singh"
-COPYRIGHT_YEAR = "2025"
+AUTHOR_NAME = "Lovnish Verma"
+COPYRIGHT_YEAR = "2026"
 
 # --- 1. THE CONCRETE CSS (Layout & Design System) ---
 STABILIZATION_CSS = """
